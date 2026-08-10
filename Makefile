@@ -1,11 +1,11 @@
 CC = gcc
 CFLAGS = -Wall -Wextra -g -DGL_SILENCE_DEPRECATION
 LDFLAGS = -framework OpenGL -framework Cocoa -framework IOKit \
-          -L/opt/homebrew/lib -lglfw
+          -L/opt/homebrew/lib -lglfw -lfftw3 -lm
 INCLUDES = -I/opt/homebrew/include
 
 TARGET = audioshader
-SRCS = main.c
+SRCS = main.c audio.c
 OBJS = $(SRCS:.c=.o)
 
 $(TARGET): $(OBJS)
