@@ -150,8 +150,7 @@ int main(int argc, char *argv[]) {
     float smooth_highs = 0.0f;
     float alpha = 0.01f;
 
-    printf("%i", WINDOW_WIDTH);
-    printf("%i", WINDOW_HEIGHT);
+    audio_start_playback(argv[1]);
 
     // render loop
     while (!glfwWindowShouldClose(window)) {
@@ -206,6 +205,7 @@ int main(int argc, char *argv[]) {
         glfwPollEvents();
     }
 
+    audio_stop_playback();
     glDeleteProgram(program);
     glDeleteVertexArrays(1, &vao);
     glDeleteBuffers(1, &vbo);

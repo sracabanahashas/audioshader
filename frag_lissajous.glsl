@@ -13,8 +13,8 @@ void main() {
 
     // lissajous parameters driven by audio
     float freq_x = 4.0 + u_bass * 4.0;
-    float freq_y = 5.0 + u_highs * 3.0;
-    float phase = u_time * 2 + u_mids * 3.14159;
+    float freq_y = 4.0 + u_highs * 3.0;
+    float phase = u_time * 2.5 + u_mids * 3.14159;
 
     // parametric curve: sample many points along t and measure
     // distance from current pixel to the curve

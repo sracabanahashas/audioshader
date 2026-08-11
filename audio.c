@@ -216,3 +216,21 @@ int audio_frame_index(const audio_data_t *audio, float elapsed_seconds) {
 void audio_free(audio_data_t *audio) {
     free(audio->frames);
 }
+
+static ma_engine engine;
+
+int audio_start_playback(const char *wav_path) {
+    if (ma_engine_init(NULL, &engine) != MA_SUCCESS) {
+        fprintf(stderr, "failed to init audio engine\n");
+        return 0;
+    }
+    if (ma_engine_play_sound(&engine, wav_path, NULL) != MA_SUCCESS) {
+        fprintf(stderr, "failed to play audio\n");
+        return 0;
+    }
+    return 1;
+}
+
+void audio_stop_playback() {
+    ma_engine_uninit(&engine);
+}

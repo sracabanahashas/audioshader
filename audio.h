@@ -1,6 +1,7 @@
 #ifndef AUDIO_H
 #define AUDIO_H
 
+// frame struct
 typedef struct {
     float bass;
     float mids;
@@ -8,6 +9,7 @@ typedef struct {
     float overall;
 } audio_frame_t;
 
+// audio data struct
 typedef struct {
     audio_frame_t *frames;
     int            num_frames;
@@ -24,5 +26,11 @@ int audio_frame_index(const audio_data_t *audio, float elapsed_seconds);
 
 // free memory allocated by audio_load
 void audio_free(audio_data_t *audio);
+
+// miniaudio playback start
+int audio_start_playback(const char *wav_path);
+
+// miniaudio playback stop
+void audio_stop_playback();
 
 #endif
