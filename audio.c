@@ -1,4 +1,4 @@
-#include <audio.h>
+#include "audio.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -37,13 +37,6 @@ typedef struct {
 #define BIN_MID_HIGH 92 // ~4000hz
 // highs: BIN_MID_HIGH+1 to WINDOW_SIZE/2
 
-typedef struct {
-    float bass;
-    float mids;
-    float highs;
-    float overall;
-} audio_frame_t;
-
 // apply hann window to input samples in place
 void apply_hann(double *buf, int size) {
     for (int i = 0; i < size; i++) {
@@ -72,7 +65,7 @@ int audio_load(const char *wav_path, audio_data_t *audio) {
     // open and read wav file
     FILE *f = fopen(wav_path, "rb");
     if (!f) {
-        fprintf(stderr, "cannot open %s\n", argv[1]);
+        fprintf(stderr, "cannot open %s\n", wav_path);
         return 0;
     }
 
@@ -86,13 +79,39 @@ int audio_load(const char *wav_path, audio_data_t *audio) {
 
     // build sample buffer
     int num_samples = header.data_size / (header.bits_per_sample / 8);
-    int16_t *samples = malloc(num_samples * sizeof(int16_t));
-    if (!samples) {
-        fprintf(stderr, "malloc failed\n");
-        return 0;
+    int16_t *samples;
+
+    // check if stereo and mix to mono if so
+    if (header.num_channels == 2) {
+        int mono_count = num_samples / 2;
+        int16_t *stereo = malloc(num_samples * sizeof(int16_t));
+        if (!stereo) {
+            fprintf(stderr, "malloc failed\n");
+            return 0;
+        }
+        fread(stereo, sizeof(int16_t), num_samples, f);
+        fclose(f);
+
+        samples = malloc(mono_count *sizeof(int16_t));
+        if (!samples) {
+            fprintf(stderr, "malloc failed\n");
+            free(stereo);
+            return 0;
+        }
+        for (int i = 0; i < mono_count; i++) {
+            samples[i] = (int16_t)((stereo[i*2] + stereo[i*2+1]) / 2);
+        }
+        free(stereo);
+        num_samples = mono_count;
+    } else {    // already in mono
+        samples = malloc(num_samples * sizeof(int16_t));
+        if (!samples) {
+            fprintf(stderr, "malloc failed\n");
+            return 0;
+        }
+        fread(samples, sizeof(int16_t), num_samples, f);
+        fclose(f);
     }
-    fread(samples, sizeof(int16_t), num_samples, f);
-    fclose(f);
 
     // fftw setup
     double *fft_in = fftw_alloc_real(WINDOW_SIZE);
@@ -174,17 +193,16 @@ int audio_load(const char *wav_path, audio_data_t *audio) {
                frames[i].highs, frames[i].overall);
     }
 
-    audio.frames = frames;
-    audio.num_frames = num_frames;
-    audio.sample_rate = header.sample_rate;
-    audio.hop_size = HOP_SIZE;
+    audio->frames = frames;
+    audio->num_frames = num_frames;
+    audio->sample_rate = header.sample_rate;
+    audio->hop_size = HOP_SIZE;
 
     // cleanup
     fftw_destroy_plan(plan);
     fftw_free(fft_in);
     fftw_free(fft_out);
     free(samples);
-    free(frames);
 
     return 1;
 }

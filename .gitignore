@@ -1,0 +1,11 @@
+# compiled binaries
+audioshader
+
+# object files
+*.o
+
+# audio I/O
+*.wav
+
+# valgrind output
+vgcore.*

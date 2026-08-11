@@ -1,3 +1,4 @@
+#include "audio.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -87,7 +88,12 @@ time_t file_mtime(const char *path) {
     return stat(path, &st) == 0 ? st.st_mtime : 0;
 }
 
-int main() {
+int main(int argc, char *argv[]) {
+    if (argc < 2) {
+        fprintf(stderr, "usage: %s <file.wav>\n", argv[0]);
+        return 1;
+    }
+    
     // init GLFW
     if (!glfwInit()) {
         fprintf(stderr, "glfw init failed\n"); 
@@ -131,6 +137,13 @@ int main() {
     time_t frag_mtime = file_mtime("frag.glsl");
     double last_check = glfwGetTime();
 
+    audio_data_t audio;
+    if (!audio_load(argv[1], &audio)) {
+        fprintf(stderr, "failed to load audio\n");
+        glfwTerminate();
+        return 1;
+    }
+
     // render loop
     while (!glfwWindowShouldClose(window)) {
         double now = glfwGetTime();
@@ -160,6 +173,16 @@ int main() {
         glUniform1f(glGetUniformLocation(program, "u_time"), (float)now);
 
         glBindVertexArray(vao);
+
+        float elapsed = (float)glfwGetTime();
+        int frame_idx = audio_frame_index(&audio, elapsed);
+        if (frame_idx >= audio.num_frames) frame_idx = audio.num_frames - 1;
+
+        glUniform1f(glGetUniformLocation(program, "u_bass"), audio.frames[frame_idx].bass);
+        glUniform1f(glGetUniformLocation(program, "u_mids"), audio.frames[frame_idx].mids);
+        glUniform1f(glGetUniformLocation(program, "u_highs"), audio.frames[frame_idx].highs);
+        glUniform1f(glGetUniformLocation(program, "u_overall"), audio.frames[frame_idx].overall);
+
         glDrawArrays(GL_TRIANGLES, 0, 6);
 
         glfwSwapBuffers(window);
@@ -170,5 +193,6 @@ int main() {
     glDeleteVertexArrays(1, &vao);
     glDeleteBuffers(1, &vbo);
     glfwTerminate();
+    audio_free(&audio);
     return 0;
 }
