@@ -129,12 +129,12 @@ int main(int argc, char *argv[]) {
     glEnableVertexAttribArray(0);
 
     // initial shader build
-    GLuint program = build_program("vert.glsl", "frag.glsl");
+    GLuint program = build_program("vert.glsl", "frag_lissajous.glsl");
     if (!program) return 1;
 
     // hot reload state
     time_t vert_mtime = file_mtime("vert.glsl");
-    time_t frag_mtime = file_mtime("frag.glsl");
+    time_t frag_mtime = file_mtime("frag_lissajous.glsl");
     double last_check = glfwGetTime();
 
     audio_data_t audio;
@@ -144,6 +144,15 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
+    // audio smoothing
+    float smooth_bass  = 0.0f;
+    float smooth_mids  = 0.0f;
+    float smooth_highs = 0.0f;
+    float alpha = 0.01f;
+
+    printf("%i", WINDOW_WIDTH);
+    printf("%i", WINDOW_HEIGHT);
+
     // render loop
     while (!glfwWindowShouldClose(window)) {
         double now = glfwGetTime();
@@ -151,9 +160,9 @@ int main(int argc, char *argv[]) {
         // check for shader changes every second
         if (now - last_check > SHADER_CHECK_INTERVAL) {
             time_t vm = file_mtime("vert.glsl");
-            time_t fm = file_mtime("frag.glsl");
+            time_t fm = file_mtime("frag_lissajous.glsl");
             if (vm != vert_mtime || fm != frag_mtime) {
-                GLuint new_prog = build_program("vert.glsl", "frag.glsl");
+                GLuint new_prog = build_program("vert.glsl", "frag_lissajous.glsl");
                 if (new_prog) {
                     glDeleteProgram(program);
                     program = new_prog;
@@ -169,18 +178,26 @@ int main(int argc, char *argv[]) {
         glUseProgram(program);
 
         // set uniforms
-        glUniform2f(glGetUniformLocation(program, "u_resolution"), (float)WINDOW_WIDTH, (float)WINDOW_HEIGHT);
+        int fb_width, fb_height;
+        glfwGetFramebufferSize(window, &fb_width, &fb_height);
+        glViewport(0, 0, fb_width, fb_height);
+        glUniform2f(glGetUniformLocation(program, "u_resolution"), (float)(fb_width), (float)(fb_height));
         glUniform1f(glGetUniformLocation(program, "u_time"), (float)now);
 
         glBindVertexArray(vao);
+        
 
         float elapsed = (float)glfwGetTime();
         int frame_idx = audio_frame_index(&audio, elapsed);
         if (frame_idx >= audio.num_frames) frame_idx = audio.num_frames - 1;
 
-        glUniform1f(glGetUniformLocation(program, "u_bass"), audio.frames[frame_idx].bass);
-        glUniform1f(glGetUniformLocation(program, "u_mids"), audio.frames[frame_idx].mids);
-        glUniform1f(glGetUniformLocation(program, "u_highs"), audio.frames[frame_idx].highs);
+        smooth_bass  += alpha * (audio.frames[frame_idx].bass  - smooth_bass);
+        smooth_mids  += alpha * (audio.frames[frame_idx].mids  - smooth_mids);
+        smooth_highs += alpha * (audio.frames[frame_idx].highs - smooth_highs);
+
+        glUniform1f(glGetUniformLocation(program, "u_bass"), smooth_bass);
+        glUniform1f(glGetUniformLocation(program, "u_mids"), smooth_mids);
+        glUniform1f(glGetUniformLocation(program, "u_highs"), smooth_highs);
         glUniform1f(glGetUniformLocation(program, "u_overall"), audio.frames[frame_idx].overall);
 
         glDrawArrays(GL_TRIANGLES, 0, 6);
